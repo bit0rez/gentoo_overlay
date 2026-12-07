@@ -271,6 +271,8 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 | --- | --- |
 | `dev-util/chatgpt-bin` | `26.1201.41126` |
 | `dev-util/codex-bin`, `dev-util/codex` | `0.174.0` |
+| `dev-util/kimi-code-bin` | `2.9.1` |
+| `dev-util/kimi-code-desktop-bin` | `1.6.1` |
 | `app-misc/zeroclaw` | `0.9.0` |
 | `net-im/max` | `26.43.0.85135` |
 | `app-misc/agent-lsp` | `0.25.0` |
