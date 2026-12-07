@@ -1,0 +1,10 @@
+DEFINED_PHASES=install postinst
+DESCRIPTION=MCP server that orchestrates language servers for AI agents
+EAPI=8
+HOMEPAGE=https://github.com/blackwell-systems/agent-lsp https://www.agent-lsp.com/
+KEYWORDS=-* amd64 arm64
+LICENSE=MIT
+RESTRICT=strip
+SLOT=0
+SRC_URI=https://github.com/blackwell-systems/agent-lsp/archive/refs/tags/v0.25.0.tar.gz -> agent-lsp-0.25.0.tar.gz amd64? ( https://github.com/blackwell-systems/agent-lsp/releases/download/v0.25.0/agent-lsp_linux_amd64.tar.gz -> agent-lsp-0.25.0_linux_amd64.tar.gz ) arm64? ( https://github.com/blackwell-systems/agent-lsp/releases/download/v0.25.0/agent-lsp_linux_arm64.tar.gz -> agent-lsp-0.25.0_linux_arm64.tar.gz )
+_md5_=771d42eded34b52482336a9650077219
