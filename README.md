@@ -88,12 +88,15 @@ emerge --ask app-misc/graphify
 emerge --ask app-misc/qmd
 emerge --ask app-misc/qmd-mcp
 emerge --ask app-misc/zeroclaw
+emerge --ask app-office/obsidian
 emerge --ask dev-util/chatgpt-bin
 emerge --ask dev-util/crit-bin
+emerge --ask dev-util/github-cli
 emerge --ask dev-util/kimi-code-bin
 emerge --ask dev-util/kimi-code-desktop-bin
 emerge --ask dev-util/openknowledge-bin
 emerge --ask dev-util/okflint
+emerge --ask dev-util/sourcecraft-cli
 emerge --ask media-sound/yandex-music
 emerge --ask media-sound/yandex-music-rs
 emerge --ask net-im/max
@@ -265,7 +268,9 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 
 ## Актуальные версии в overlay
 
-Пакеты обновлены по официальным метаданным upstream на 7 декабря 2026 года.
+Ниже приведены версии пакетов в overlay. SourceCraft CLI, GitHub CLI и Obsidian
+проверены по официальным метаданным upstream 8 декабря 2026 года; остальные
+версии в таблице — 7 декабря 2026 года.
 
 | Пакет | Версия |
 | --- | --- |
@@ -277,6 +282,9 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 | `net-im/max` | `26.43.0.85135` |
 | `app-misc/agent-lsp` | `0.25.0` |
 | `app-misc/qmd`, `app-misc/qmd-mcp` | `2.9.0` |
+| `dev-util/sourcecraft-cli` | `0.0.127` |
+| `dev-util/github-cli` | `2.106.1` |
+| `app-office/obsidian` | `1.15.1` |
 
 QMD и сервис `qmd-mcp` обновляются совместно. Пакет QMD 2.9.0 сохраняет
 CPU-бэкенд для `amd64` с glibc; модели и пользовательский индекс не входят
