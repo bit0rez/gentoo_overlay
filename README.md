@@ -268,14 +268,15 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 
 ## Актуальные версии в overlay
 
-Ниже приведены версии пакетов в overlay. SourceCraft CLI, GitHub CLI и Obsidian
-проверены по официальным метаданным upstream 8 декабря 2026 года; остальные
-версии в таблице — 7 декабря 2026 года.
+Ниже приведены версии пакетов в overlay. ChatGPT и бинарный Codex CLI проверены
+по официальным метаданным upstream 10 декабря 2026 года; SourceCraft CLI,
+GitHub CLI и Obsidian — 8 декабря, остальные версии в таблице — 7 декабря.
 
 | Пакет | Версия |
 | --- | --- |
-| `dev-util/chatgpt-bin` | `26.1201.41126` |
-| `dev-util/codex-bin`, `dev-util/codex` | `0.174.0` |
+| `dev-util/chatgpt-bin` | `26.1204.51411` |
+| `dev-util/codex-bin` | `0.175.0` |
+| `dev-util/codex` | `0.174.0` |
 | `dev-util/kimi-code-bin` | `2.9.1` |
 | `dev-util/kimi-code-desktop-bin` | `1.6.1` |
 | `app-misc/zeroclaw` | `0.9.0` |
