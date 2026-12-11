@@ -273,8 +273,8 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 
 | Пакет | Версия | Проверено |
 | --- | --- | --- |
-| `dev-util/chatgpt-bin` | `26.1204.51411` | 2026-12-10 |
-| `dev-util/codex-bin` | `0.175.0` | 2026-12-10 |
+| `dev-util/chatgpt-bin` | `26.1209.21633` | 2026-12-11 |
+| `dev-util/codex-bin` | `0.177.1` | 2026-12-11 |
 | `dev-util/codex` | `0.174.0` | 2026-12-07 |
 | `dev-util/kimi-code-bin` | `2.9.1` | 2026-12-07 |
 | `dev-util/kimi-code-desktop-bin` | `1.6.1` | 2026-12-07 |
@@ -304,7 +304,8 @@ emerge --ask --update --deep --newuse @world
 ### Автоматизация обновлений
 
 Для `dev-util/codex-bin` и `dev-util/chatgpt-bin` есть общий инструмент
-на Python 3.11+ без сторонних Python-зависимостей:
+на Python 3.11+. Используйте системный интерпретатор с доступным `pkgcore`
+(зависимость системного `pkgcheck`); установка модулей через pip не требуется:
 
 ```sh
 python3 scripts/update_packages.py audit codex-bin chatgpt-bin
@@ -320,7 +321,10 @@ python3 scripts/update_packages.py verify --state /absolute/task-directory/state
 
 `verify` создаёт Manifest и metadata cache штатными средствами Portage,
 проверяет суммы, синтаксис ebuild, desktop-файлы, зависимости и замечания
-`pkgcheck`. Проверки используют текущий checkout и сохраняют исходное
+`pkgcheck`. Полная диагностика профилей сохраняется в отчёте; блокирующая
+проверка зависимостей учитывает поддерживаемые glibc-профили целевых
+архитектур, поскольку оба пакета требуют `elibc_glibc`.
+Проверки используют текущий checkout и сохраняют исходное
 содержимое посторонних кешей, в том числе незакоммиченных.
 Нужны системные `git`, Portage (`ebuild`, `egencache`, `portageq`, `emerge`),
 `pkgcheck` и `desktop-file-validate`. Доступ к сети требуется для официальных
