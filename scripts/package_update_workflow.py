@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 import package_update_sources as sources
@@ -269,6 +270,45 @@ def check_receipt(repo, state):
     require(receipt.get("checks") == state["checks"] and bool(receipt["checks"]), "Incomplete verification checks")
 
 
+def supported_profiles(config, arches, checked):
+    """Use pkgcheck's installed profile evaluator; never guess libc from a path."""
+    repositories = configparser.ConfigParser(interpolation=None, strict=False)
+    repositories.read_string(config)
+    profiles_root = str(Path(repositories["gentoo"]["location"]) / "profiles")
+    # pkgcore is a required dependency of the external pkgcheck tool. Keep its
+    # profile evaluation in a subprocess so the updater itself remains stdlib.
+    query = '''import json,sys
+from pathlib import Path
+try:
+    from pkgcore.ebuild.profiles import OnDiskProfile
+except ImportError as exc:
+    raise SystemExit('Prerequisite missing: pkgcore (pkgcheck dependency) must be importable by ' + sys.executable + '; no packages were installed') from exc
+root, arches = Path(sys.argv[1]), set(sys.argv[2].split(','))
+selected, excluded = [], []
+for line in (root / 'profiles.desc').read_text().splitlines():
+    fields = line.split('#', 1)[0].split()
+    if not fields:
+        continue
+    if len(fields) != 3:
+        raise ValueError('Malformed profiles.desc entry: ' + line)
+    arch, path, status = fields
+    if arch not in arches or status not in ('stable', 'dev'):
+        continue
+    libc = OnDiskProfile(str(root), path).default_env.get('ELIBC')
+    entry = dict(arch=arch, path=path, status=status, elibc=libc)
+    (selected if libc == 'glibc' else excluded).append(entry)
+print(json.dumps(dict(selected=selected, excluded=excluded)))
+'''
+    output = checked("profile-selection-" + "-".join(sorted(arches)), [sys.executable, "-B", "-c", query, profiles_root, ",".join(sorted(arches))])
+    selection = json.loads(output)
+    require(isinstance(selection.get("selected"), list) and isinstance(selection.get("excluded"), list), "Invalid supported profile discovery")
+    for arch in arches:
+        require(any(p["arch"] == arch and p["elibc"] == "glibc" for p in selection["selected"]), f"No supported glibc profiles found for {arch}")
+    require(all(p["elibc"] == "glibc" and p["arch"] in arches and p["status"] in ("stable", "dev") for p in selection["selected"]), "Invalid supported profile selection")
+    selection["scope"] = "stable and dev (pkgcheck default); matching package architectures; effective ELIBC=glibc"
+    return selection
+
+
 def verify(state_path):
     repo, state = load_state(state_path)
     with checkout_lock(repo):
@@ -306,7 +346,7 @@ def verify(state_path):
                 finally:
                     # Every external command can invoke Portage indirectly.
                     restore_cache(repo, command_backup, command_snapshot, allowed if argv[0] == "egencache" else set())
-                state["checks"].append({"name": label, "command": list(map(str, argv)), "result": "passed", "output": output})
+                state["checks"].append({"name": label, "command": list(map(str, argv)), "result": "passed", "gate": True, "output": output})
                 write_state(state)
                 return output
             for item in state["packages"]:
@@ -324,9 +364,19 @@ def verify(state_path):
                     desktop = work / "chatgpt.desktop"
                     desktop.write_text(item["assets"][0]["inspection"]["desktop"])
                     checked("desktop", ["desktop-file-validate", str(desktop)])
-                # Report warnings verbatim; pkgcheck's error gate stays enabled.
-                output = checked("pkgcheck-" + item["name"], ["pkgcheck", "scan", "--jobs", "1", "--repo", str(repo), "--exit", "error", f"dev-util/{item['name']}"])
+                # First retain all-profile findings as diagnostics, including
+                # unsupported libc profiles. Only the supported profile scan is
+                # an acceptance gate; its error keywords remain fully enabled.
+                common = ["pkgcheck", "scan", "--jobs", "1", "--repo", str(repo)]
+                output = checked("pkgcheck-diagnostics-" + item["name"], [*common, "--profiles", "all", f"dev-util/{item['name']}"])
+                state["checks"][-1].update(gate=False, result="diagnostic", scope="all profiles; diagnostics, including unsupported libc")
                 state.setdefault("warnings", []).append({"package": item["name"], "output": output})
+                arches = {asset["arch"] for asset in item["assets"]}
+                selection = supported_profiles(config, arches, checked)
+                state.setdefault("profile_selection", {})[item["name"]] = selection
+                write_state(state)
+                profiles = ",".join(sorted(p["path"] for p in selection["selected"]))
+                checked("pkgcheck-supported-" + item["name"], [*common, "--arches", ",".join(sorted(arches)), "--profiles", profiles, "--exit", "error", f"dev-util/{item['name']}"])
                 checked("emerge-" + item["name"], ["emerge", "--pretend", "--verbose", "--oneshot", f"=dev-util/{item['name']}-{item['version']}::bit0rez"])
                 check_generated(repo, item)
             checked("diff", ["git", "diff", "--check"])

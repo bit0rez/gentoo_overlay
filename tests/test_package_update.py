@@ -5,6 +5,7 @@ import hashlib
 import importlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -116,7 +117,18 @@ class FixtureCase(unittest.TestCase):
                 write(self.repo / directory / name, (ROOT / directory / name).read_bytes())
             cache = Path("metadata/md5-cache/dev-util") / f"{package}-{version}"
             write(self.repo / cache, (ROOT / cache).read_bytes())
-        write(self.repo / "README.md", (ROOT / "README.md").read_bytes())
+        # Pin the fixture's table to its ebuilds; the real checkout may already
+        # contain a prepared update and its next release must not break tests.
+        write(self.repo / "README.md", """# Fixture overlay
+
+## Актуальные версии в overlay
+
+| Пакет | Версия | Проверено |
+| --- | --- | --- |
+| `dev-util/chatgpt-bin` | `26.1204.51411` | 2026-12-10 |
+| `dev-util/codex-bin` | `0.175.0` | 2026-12-10 |
+| `dev-util/codex` | `0.174.0` | 2026-12-07 |
+""")
         write(self.repo / "metadata/layout.conf", "masters = gentoo\nthin-manifests = true\n")
         write(self.repo / "profiles/repo_name", "bit0rez\n")
         write(self.repo / "dev-util/codex/Manifest", "tracked source manifest\n")
@@ -279,6 +291,12 @@ class WorkflowTests(FixtureCase):
         # Check recovery before the next tool, not just once after verify returns.
         for path, data in self.old_cache.items():
             self.assertEqual((self.repo / path).read_bytes(), data, f"cache leaked into {tool}: {path}")
+        if tool == sys.executable:
+            self.assertEqual(argv[-2], "/system/gentoo/profiles")
+            arches = argv[-1].split(",")
+            return json.dumps(dict(
+                selected=[dict(arch=arch, path=f"default/linux/{arch}/23.0", status="stable", elibc="glibc") for arch in arches],
+                excluded=[dict(arch=arch, path=f"default/linux/{arch}/23.0/musl", status="dev", elibc="musl") for arch in arches]))
         if tool == "portageq":
             for path in self.old_cache:
                 write(self.repo / path, b"portageq mutated original cache")
@@ -324,6 +342,112 @@ class WorkflowTests(FixtureCase):
     def verify_prepared(self):
         with mock.patch.object(self.workflow, "run", side_effect=self.fake_tools):
             return self.workflow.verify(self.state_path)
+
+    def profile_runner(self, fail_supported=False):
+        diagnostic = "NonsolvableDepsInStable: amd64 default/linux/amd64/23.0/musl: elibc_glibc required\n"
+
+        def run(repo, argv, env=None, log=None):
+            output = self.fake_tools(repo, argv, env, log)
+            if argv[0] == "pkgcheck":
+                supported = "--exit" in argv
+                output = "" if supported else diagnostic
+                if supported and fail_supported:
+                    output = "NonsolvableDepsInStable: supported glibc profile: missing runtime dependency\n"
+                if log:
+                    Path(log).write_text(output)
+                if supported and fail_supported:
+                    raise self.sources.UpdateError(output)
+            return output
+
+        return diagnostic, run
+
+    def test_pkgcheck_retains_musl_diagnostics_and_requires_supported_profile_gate(self):
+        self.prepared()
+        diagnostic, runner = self.profile_runner()
+        with mock.patch.object(self.workflow, "run", side_effect=runner):
+            result = self.workflow.verify(self.state_path)
+        self.assertEqual(result["status"], "verified")
+        self.assertTrue(any(diagnostic in check["output"] for check in result["checks"]))
+        diagnostic_checks = [check for check in result["checks"] if check["name"].startswith("pkgcheck-diagnostics-")]
+        self.assertTrue(all(check["gate"] is False and check["result"] == "diagnostic" for check in diagnostic_checks))
+        self.assertTrue(all(check["command"][check["command"].index("--profiles") + 1] == "all"
+                            for check in diagnostic_checks))
+        self.assertTrue(all(check["gate"] is True for check in result["checks"]
+                            if check["name"].startswith("pkgcheck-supported-")))
+        scans = [argv for argv in self.events if argv[0] == "pkgcheck"]
+        for item in self.state["packages"]:
+            package = "dev-util/" + item["name"]
+            diagnostics = [argv for argv in scans if argv[-1] == package and "--exit" not in argv]
+            gates = [argv for argv in scans if argv[-1] == package and "--exit" in argv]
+            self.assertTrue(diagnostics, f"No full diagnostic scan for {package}")
+            self.assertTrue(gates, f"No supported-profile error gate for {package}")
+            profiles = []
+            for argv in gates:
+                self.assertEqual(argv[argv.index("--repo") + 1], str(self.repo))
+                self.assertEqual(argv[argv.index("--exit") + 1], "error")
+                self.assertNotIn("--keywords", argv)
+                self.assertNotIn("--checks", argv)
+                selected = argv[argv.index("--profiles") + 1].split(",")
+                self.assertTrue(all(p and not p.startswith("-")
+                                    and p not in ("stable", "all", "dev", "exp") for p in selected))
+                profiles.extend(selected)
+                self.assertEqual(set(argv[argv.index("--arches") + 1].split(",")),
+                                 {asset["arch"] for asset in item["assets"]})
+            selection = result["profile_selection"][item["name"]]
+            self.assertEqual(set(profiles), {profile["path"] for profile in selection["selected"]})
+            self.assertTrue(all(profile["elibc"] == "glibc" for profile in selection["selected"]))
+            self.assertTrue(all(profile["path"] not in profiles for profile in selection["excluded"]))
+            for arch in {asset["arch"] for asset in item["assets"]}:
+                self.assertTrue(any(f"/{arch}/" in profile for profile in profiles),
+                                f"Missing explicit supported {arch} profile for {package}: {profiles}")
+
+    def test_supported_profile_dependency_error_blocks_receipt_and_publication(self):
+        self.prepared()
+        diagnostic, runner = self.profile_runner(fail_supported=True)
+        with mock.patch.object(self.workflow, "run", side_effect=runner), self.assertRaises(self.sources.UpdateError):
+            self.workflow.verify(self.state_path)
+        result = json.loads(self.state_path.read_text())
+        self.assertEqual(result["status"], "verify-failed")
+        self.assertNotIn("receipt", result)
+        self.assertTrue(any(diagnostic in check["output"] for check in result["checks"]))
+        self.assertIn("supported glibc profile", result["error"])
+        self.assertTrue(any("supported glibc profile" in path.read_text()
+                            for path in self.work.rglob("*.log")))
+        with self.assertRaises(self.sources.UpdateError):
+            self.workflow.publish(self.state_path, "must fail")
+
+    def test_profile_discovery_uses_effective_libc_and_package_architectures(self):
+        gentoo = self.task / "gentoo"
+        profiles = gentoo / "profiles"
+        cases = (("amd64", "named-musl-but-glibc", "stable", "glibc"),
+                 ("arm64", "arm-glibc", "dev", "glibc"),
+                 ("amd64", "innocent-name", "dev", "musl"),
+                 ("amd64", "experimental", "exp", "glibc"),
+                 ("ppc64", "other-architecture", "stable", "glibc"))
+        write(profiles / "profiles.desc", "".join(f"{arch} {path} {status}\n" for arch, path, status, libc in cases))
+        for arch, path, status, libc in cases:
+            write(profiles / path / "effective-libc", libc)
+        fake_python = self.task / "fake-python"
+        write(fake_python / "pkgcore/__init__.py", "")
+        write(fake_python / "pkgcore/ebuild/__init__.py", "")
+        write(fake_python / "pkgcore/ebuild/profiles.py", '''from pathlib import Path
+class OnDiskProfile:
+    def __init__(self, root, profile):
+        self.default_env = {"ELIBC": (Path(root) / profile / "effective-libc").read_text()}
+''')
+        events = []
+
+        def checked(label, argv):
+            events.append((label, argv))
+            env = dict(os.environ, PYTHONPATH=str(fake_python), TMPDIR=str(self.task))
+            return subprocess.check_output(argv, text=True, env=env, cwd=self.repo)
+
+        selected = self.workflow.supported_profiles(f"[gentoo]\nlocation = {gentoo}\n", {"amd64", "arm64"}, checked)
+        self.assertEqual({p["path"] for p in selected["selected"]}, {"named-musl-but-glibc", "arm-glibc"})
+        self.assertEqual({p["path"] for p in selected["excluded"]}, {"innocent-name"})
+        self.assertTrue(events)
+        with self.assertRaises(self.sources.UpdateError):
+            self.workflow.supported_profiles(f"[gentoo]\nlocation = {gentoo}\n", {"riscv"}, checked)
 
     def test_audit_is_read_only_even_with_unrelated_dirty_source_files(self):
         before = tree_bytes(self.repo)
