@@ -268,24 +268,23 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 
 ## Актуальные версии в overlay
 
-Ниже приведены версии пакетов в overlay. ChatGPT и бинарный Codex CLI проверены
-по официальным метаданным upstream 10 декабря 2026 года; SourceCraft CLI,
-GitHub CLI и Obsidian — 8 декабря, остальные версии в таблице — 7 декабря.
+Дата в таблице относится к последнему обновлению или проверке указанной
+версии по официальным метаданным upstream.
 
-| Пакет | Версия |
-| --- | --- |
-| `dev-util/chatgpt-bin` | `26.1204.51411` |
-| `dev-util/codex-bin` | `0.175.0` |
-| `dev-util/codex` | `0.174.0` |
-| `dev-util/kimi-code-bin` | `2.9.1` |
-| `dev-util/kimi-code-desktop-bin` | `1.6.1` |
-| `app-misc/zeroclaw` | `0.9.0` |
-| `net-im/max` | `26.43.0.85135` |
-| `app-misc/agent-lsp` | `0.25.0` |
-| `app-misc/qmd`, `app-misc/qmd-mcp` | `2.9.0` |
-| `dev-util/sourcecraft-cli` | `0.0.127` |
-| `dev-util/github-cli` | `2.106.1` |
-| `app-office/obsidian` | `1.15.1` |
+| Пакет | Версия | Проверено |
+| --- | --- | --- |
+| `dev-util/chatgpt-bin` | `26.1204.51411` | 2026-12-10 |
+| `dev-util/codex-bin` | `0.175.0` | 2026-12-10 |
+| `dev-util/codex` | `0.174.0` | 2026-12-07 |
+| `dev-util/kimi-code-bin` | `2.9.1` | 2026-12-07 |
+| `dev-util/kimi-code-desktop-bin` | `1.6.1` | 2026-12-07 |
+| `app-misc/zeroclaw` | `0.9.0` | 2026-12-07 |
+| `net-im/max` | `26.43.0.85135` | 2026-12-07 |
+| `app-misc/agent-lsp` | `0.25.0` | 2026-12-07 |
+| `app-misc/qmd`, `app-misc/qmd-mcp` | `2.9.0` | 2026-12-07 |
+| `dev-util/sourcecraft-cli` | `0.0.127` | 2026-12-08 |
+| `dev-util/github-cli` | `2.106.1` | 2026-12-08 |
+| `app-office/obsidian` | `1.15.1` | 2026-12-08 |
 
 QMD и сервис `qmd-mcp` обновляются совместно. Пакет QMD 2.9.0 сохраняет
 CPU-бэкенд для `amd64` с glibc; модели и пользовательский индекс не входят
@@ -301,6 +300,66 @@ emerge --ask --update --deep --newuse @world
 ```
 
 ## Разработка
+
+### Автоматизация обновлений
+
+Для `dev-util/codex-bin` и `dev-util/chatgpt-bin` есть общий инструмент
+на Python 3.11+ без сторонних Python-зависимостей:
+
+```sh
+python3 scripts/update_packages.py audit codex-bin chatgpt-bin
+python3 scripts/update_packages.py prepare codex-bin chatgpt-bin
+python3 scripts/update_packages.py verify --state /absolute/task-directory/state.json
+```
+
+`audit` только проверяет версии. `prepare` скачивает и проверяет официальные
+архивы, добавляет ebuild новых версий и обновляет таблицу README. Он выводит
+путь `state.json` во внешнем временном каталоге задачи; его нужно передать
+в `verify`. Для собственного каталога используй
+`prepare ... --work-dir /absolute/task-directory`.
+
+`verify` создаёт Manifest и metadata cache штатными средствами Portage,
+проверяет суммы, синтаксис ebuild, desktop-файлы, зависимости и замечания
+`pkgcheck`. Проверки используют текущий checkout и сохраняют исходное
+содержимое посторонних кешей, в том числе незакоммиченных.
+Нужны системные `git`, Portage (`ebuild`, `egencache`, `portageq`, `emerge`),
+`pkgcheck` и `desktop-file-validate`. Доступ к сети требуется для официальных
+метаданных и архивов. Инструмент не устанавливает пакеты.
+
+После проверки полного diff можно отдельно создать коммит и отправить его:
+
+```sh
+python3 scripts/update_packages.py publish \
+  --state /absolute/task-directory/state.json \
+  --message "Update Codex CLI and ChatGPT binary packages" --push
+```
+
+Без `--push` создаётся только локальный коммит. Публикация допускается только
+для проверенного состояния файлов; при ошибке проверки этот этап блокируется.
+Каталог задачи с отчётом и резервными копиями сохраняется для диагностики;
+после завершения его можно удалить. Не запускай параллельные обновления
+или Portage в том же checkout.
+
+Для агента доступен [скилл gentoo-package-update](skills/gentoo-package-update/SKILL.md).
+Его можно подключить к личному каталогу скиллов символической ссылкой
+из корня checkout:
+
+```sh
+mkdir -p "$HOME/.agents/skills"
+ln -s "$PWD/skills/gentoo-package-update" "$HOME/.agents/skills/gentoo-package-update"
+```
+
+Ссылка использует скрипты этого checkout; копирования одного `SKILL.md`
+недостаточно. Глобальное подключение не выполняется автоматически.
+
+Локальные проверки самого инструмента выполняются без сети и установки
+пакетов; Git-публикация проверяется на временных локальных репозиториях:
+
+```sh
+python3 -B -m unittest discover -s tests -v
+```
+
+### Ручное обновление
 
 При добавлении или удалении пакетов обновляйте список пакетов и связанные
 инструкции в этом README.
