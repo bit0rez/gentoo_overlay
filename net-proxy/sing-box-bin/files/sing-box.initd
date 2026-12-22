@@ -1,0 +1,27 @@
+#!/sbin/openrc-run
+# Copyright 2026 Ilya Merkulov
+# Distributed under the terms of the GNU General Public License v2
+
+description="sing-box proxy service"
+
+: "${SING_BOX_CONFIG:=/etc/sing-box/config.json}"
+supervisor="supervise-daemon"
+command="/usr/bin/sing-box"
+command_args="run -c ${SING_BOX_CONFIG}"
+pidfile="/run/sing-box.pid"
+respawn_delay=5
+respawn_max=3
+respawn_period=60
+
+depend() {
+	need localmount net
+	use dns
+}
+
+start_pre() {
+	if [ ! -c /dev/net/tun ]; then
+		eerror "Enable kernel TUN support: /dev/net/tun is unavailable"
+		return 1
+	fi
+	"${command}" check -c "${SING_BOX_CONFIG}" || return 1
+}

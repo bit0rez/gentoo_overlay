@@ -1,0 +1,26 @@
+{
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "interface_name": "sb-tun0",
+      "address": ["172.19.0.1/30"],
+      "auto_route": false,
+      "dns_mode": "disabled"
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "ssh",
+      "tag": "ssh-out",
+      "server": "192.0.2.1",
+      "server_port": 22,
+      "user": "replace-me",
+      "host_key": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]
+    }
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "final": "ssh-out"
+  }
+}

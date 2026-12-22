@@ -1,0 +1,2 @@
+# Configuration file for the TUN service.
+SING_BOX_CONFIG="/etc/sing-box/config.json"

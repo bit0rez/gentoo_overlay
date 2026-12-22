@@ -36,6 +36,7 @@
 | `net-im/ktalk` | Desktop-приложение Контур.Толк |
 | `net-im/max` | Официальное desktop-приложение MAX |
 | `net-misc/restish` | CLI для REST API с поддержкой OpenAPI |
+| `net-proxy/sing-box-bin` | Официальная сборка sing-box для amd64 с поддержкой исходящих SSH-подключений |
 | `net-proxy/tun2socks` | Перенаправление трафика TUN-интерфейса через прокси в userspace |
 | `virtual/codex` | Выбор бинарного Codex CLI или сборки из исходников через USE-флаг `binary` |
 
@@ -100,6 +101,7 @@ emerge --ask dev-util/sourcecraft-cli
 emerge --ask media-sound/yandex-music
 emerge --ask media-sound/yandex-music-rs
 emerge --ask net-im/max
+emerge --ask net-proxy/sing-box-bin
 emerge --ask net-proxy/tun2socks
 ```
 
@@ -155,6 +157,32 @@ okn setup
 ```sh
 okflint validate --manifest /path/to/my-base/okf-base.yaml /path/to/my-base
 ```
+
+Пакет `net-proxy/sing-box-bin` для amd64 с glibc устанавливает CLI, сервис
+OpenRC и автодополнение для Bash, Zsh и Fish. Библиотека Cronet для NaiveProxy
+в пакет не входит.
+
+Перед запуском откройте `/etc/sing-box/config.json` (права `0600`). В разделе
+[SSH](https://sing-box.sagernet.org/configuration/outbound/ssh/) замените
+тестовый адрес `192.0.2.1` и имя пользователя `replace-me`. Замените заглушку в `host_key`
+на проверенный публичный ключ сервера. При необходимости измените порт.
+Добавьте `"private_key_path": "/etc/sing-box/id_ed25519"` или поле `password`.
+Закрытый ключ должен быть доступен только root. Путь к конфигурации сервиса
+задаётся переменной `SING_BOX_CONFIG` в `/etc/conf.d/sing-box`.
+
+```sh
+sing-box check -c /etc/sing-box/config.json
+rc-service sing-box start
+rc-update add sing-box default
+```
+
+Сервис проверяет наличие `/dev/net/tun` и конфигурацию перед запуском.
+По умолчанию [TUN](https://sing-box.sagernet.org/configuration/inbound/tun/)
+создаёт интерфейс `sb-tun0` с адресом `172.19.0.1/30`. Автоматическая
+маршрутизация и настройка DNS выключены. Чтобы направить TCP-трафик
+выбранной сети через SSH, задайте во входящем подключении `"auto_route": true`
+и `"route_address": ["10.20.0.0/16"]`, заменив пример своей подсетью.
+Адрес SSH-сервера оставьте вне этой подсети. SSH outbound не передаёт UDP.
 
 Перед запуском `net-proxy/tun2socks` укажите прокси и параметры TUN-интерфейса
 в `/etc/tun2socks/config.yaml`. Затем добавьте сервис в автозагрузку и запустите
@@ -285,6 +313,7 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 | `dev-util/sourcecraft-cli` | `0.0.127` | 2026-12-08 |
 | `dev-util/github-cli` | `2.106.1` | 2026-12-08 |
 | `app-office/obsidian` | `1.15.1` | 2026-12-08 |
+| `net-proxy/sing-box-bin` | `1.14.10` | 2026-12-22 |
 
 QMD и сервис `qmd-mcp` обновляются совместно. Пакет QMD 2.9.0 сохраняет
 CPU-бэкенд для `amd64` с glibc; модели и пользовательский индекс не входят
