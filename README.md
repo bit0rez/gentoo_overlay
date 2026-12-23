@@ -37,7 +37,7 @@
 | `net-im/max` | Официальное desktop-приложение MAX |
 | `net-misc/restish` | CLI для REST API с поддержкой OpenAPI |
 | `net-proxy/sing-box-bin` | Официальная сборка sing-box для amd64 с поддержкой исходящих SSH-подключений |
-| `net-proxy/tun2socks` | Перенаправление трафика TUN-интерфейса через прокси в userspace |
+| `net-proxy/tun2socks` | **Замаскирован** из-за высокой нагрузки на SSH-сервер при работе через туннель |
 | `virtual/codex` | Выбор бинарного Codex CLI или сборки из исходников через USE-флаг `binary` |
 
 Системные пользователь и группа для QMD устанавливаются автоматически через
@@ -102,7 +102,6 @@ emerge --ask media-sound/yandex-music
 emerge --ask media-sound/yandex-music-rs
 emerge --ask net-im/max
 emerge --ask net-proxy/sing-box-bin
-emerge --ask net-proxy/tun2socks
 ```
 
 `app-misc/agent-beacon-bin` устанавливает `beacon` и его вспомогательные
@@ -184,7 +183,10 @@ rc-update add sing-box default
 и `"route_address": ["10.20.0.0/16"]`, заменив пример своей подсетью.
 Адрес SSH-сервера оставьте вне этой подсети. SSH outbound не передаёт UDP.
 
-Перед запуском `net-proxy/tun2socks` укажите прокси и параметры TUN-интерфейса
+`net-proxy/tun2socks` замаскирован для всех версий из-за проблем с поддержкой
+SSH-туннелей, которые приводят к высокой нагрузке на сервер.
+
+Если пакет уже установлен, укажите прокси и параметры TUN-интерфейса
 в `/etc/tun2socks/config.yaml`. Затем добавьте сервис в автозагрузку и запустите
 его:
 

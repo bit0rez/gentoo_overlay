@@ -1,0 +1,3 @@
+# 2026-12-23
+# Poor SSH tunnel support causes high load on the SSH server.
+net-proxy/tun2socks
