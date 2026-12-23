@@ -1,0 +1,14 @@
+DEFINED_PHASES=compile install postinst
+DEPEND=acct-group/sing-box
+DESCRIPTION=Universal proxy platform with SSH outbound support
+EAPI=8
+HOMEPAGE=https://sing-box.sagernet.org/
+INHERIT=shell-completion
+KEYWORDS=-* amd64
+LICENSE=GPL-3+
+RDEPEND=acct-group/sing-box acct-user/sing-box sys-apps/util-linux[caps] sys-libs/glibc !net-proxy/sing-box
+RESTRICT=strip
+SLOT=0
+SRC_URI=https://github.com/SagerNet/sing-box/releases/download/v1.14.10/sing-box-1.14.10-linux-amd64.tar.gz
+_eclasses_=shell-completion	42587a281b8b546975e45fad82edcb50	toolchain-funcs	58a918e3a42d0156f010dcfd43725be5
+_md5_=46f38929bd7ed0ae18a45db59af73b76

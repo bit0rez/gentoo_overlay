@@ -40,8 +40,9 @@
 | `net-proxy/tun2socks` | **Замаскирован** из-за высокой нагрузки на SSH-сервер при работе через туннель |
 | `virtual/codex` | Выбор бинарного Codex CLI или сборки из исходников через USE-флаг `binary` |
 
-Системные пользователь и группа для QMD устанавливаются автоматически через
-`acct-user/qmd` и `acct-group/qmd`.
+Portage автоматически устанавливает системные учётные записи и группы для QMD
+(`acct-user/qmd`, `acct-group/qmd`) и sing-box (`acct-user/sing-box`,
+`acct-group/sing-box`).
 
 Вспомогательные Python-зависимости поставляются в `dev-python/mcp`,
 `dev-python/mcp-types`, `dev-python/sse-starlette` и пакетах
@@ -161,18 +162,53 @@ okflint validate --manifest /path/to/my-base/okf-base.yaml /path/to/my-base
 OpenRC и автодополнение для Bash, Zsh и Fish. Библиотека Cronet для NaiveProxy
 в пакет не входит.
 
-Перед запуском откройте `/etc/sing-box/config.json` (права `0600`). В разделе
+С ревизии `1.14.10-r1` Portage устанавливает `acct-user/sing-box` и
+`acct-group/sing-box`. OpenRC запускает сервис от `sing-box:sing-box`
+без интерактивного входа. Для управления TUN и маршрутами процесс получает
+`CAP_NET_ADMIN`. Включён `NoNewPrivileges`. У самого бинарника нет файловых
+capabilities. Не добавляйте обычных пользователей в группу сервиса, она
+даёт доступ к секретам.
+
+Перед запуском откройте `/etc/sing-box/config.json`. В разделе
 [SSH](https://sing-box.sagernet.org/configuration/outbound/ssh/) замените
 тестовый адрес `192.0.2.1` и имя пользователя `replace-me`. Замените заглушку в `host_key`
 на проверенный публичный ключ сервера. При необходимости измените порт.
 Добавьте `"private_key_path": "/etc/sing-box/id_ed25519"` или поле `password`.
-Закрытый ключ должен быть доступен только root. Путь к конфигурации сервиса
+Путь к конфигурации сервиса
 задаётся переменной `SING_BOX_CONFIG` в `/etc/conf.d/sing-box`.
 
+При обновлении с `1.14.10` до перезапуска проверьте, что OpenRC использует
+новый init-скрипт. Portage может сохранить старые права изменённого конфига.
+Установите для действующего конфига и отдельного ключа сервиса владельца
+`root:sing-box` и режим `0640`. Для ключа подставьте путь из `private_key_path`.
+При авторизации по паролю пропустите команды для ключа. Группе нужен доступ
+на проход по родительским каталогам. Не открывайте ей личный каталог `~/.ssh`.
+
 ```sh
-sing-box check -c /etc/sing-box/config.json
+chown root:sing-box /etc/sing-box/config.json
+chmod 0640 /etc/sing-box/config.json
+chown root:sing-box /etc/sing-box/id_ed25519
+chmod 0640 /etc/sing-box/id_ed25519
+```
+
+Сначала проверьте чтение конфигурации и ключа от имени сервиса. Для уже
+запущенного сервиса после успешной проверки используйте `restart` вместо `start`.
+
+```sh
+setpriv --reuid=sing-box --regid=sing-box --clear-groups --no-new-privs \
+  --bounding-set=-all --inh-caps=-all --ambient-caps=-all \
+  sing-box check -c /etc/sing-box/config.json
 rc-service sing-box start
 rc-update add sing-box default
+```
+
+После запуска проверьте пользователя процесса и маршруты TUN. По умолчанию
+при включённом `auto_route` sing-box использует отдельную таблицу `2022`.
+
+```sh
+ps -C sing-box -o user,group,pid,comm
+ip rule show
+ip route show table 2022
 ```
 
 Сервис проверяет наличие `/dev/net/tun` и конфигурацию перед запуском.
@@ -315,7 +351,7 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 | `dev-util/sourcecraft-cli` | `0.0.127` | 2026-12-08 |
 | `dev-util/github-cli` | `2.106.1` | 2026-12-08 |
 | `app-office/obsidian` | `1.15.1` | 2026-12-08 |
-| `net-proxy/sing-box-bin` | `1.14.10` | 2026-12-22 |
+| `net-proxy/sing-box-bin` | `1.14.10-r1` | 2026-12-23 |
 
 QMD и сервис `qmd-mcp` обновляются совместно. Пакет QMD 2.9.0 сохраняет
 CPU-бэкенд для `amd64` с glibc; модели и пользовательский индекс не входят
