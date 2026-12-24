@@ -344,7 +344,7 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 | `dev-util/codex` | `0.174.0` | 2026-12-07 |
 | `dev-util/kimi-code-bin` | `2.9.1` | 2026-12-07 |
 | `dev-util/kimi-code-desktop-bin` | `1.6.1` | 2026-12-07 |
-| `app-misc/zeroclaw` | `0.9.0` | 2026-12-07 |
+| `app-misc/zeroclaw` | `0.9.1` | 2026-12-24 |
 | `net-im/max` | `26.43.0.85135` | 2026-12-07 |
 | `app-misc/agent-lsp` | `0.25.0` | 2026-12-07 |
 | `app-misc/qmd`, `app-misc/qmd-mcp` | `2.9.0` | 2026-12-07 |
