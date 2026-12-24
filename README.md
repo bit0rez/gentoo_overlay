@@ -18,6 +18,7 @@
 | `app-misc/qmd-mcp` | OpenRC-сервис QMD MCP с общим системным индексом |
 | `app-misc/rtk` | CLI-прокси, сокращающий расход токенов AI-агентов за счёт фильтрации вывода команд |
 | `app-misc/zeroclaw` | CLI, TUI, веб-интерфейс и опциональное desktop-приложение ZeroClaw |
+| `app-office/holst-bin` | Holst — онлайн-доска для совместной работы |
 | `app-office/obsidian` | Obsidian — база знаний на основе Markdown, включая Obsidian CLI |
 | `dev-db/clickhouse-client` | Клиент ClickHouse |
 | `dev-db/clickhouse-common-static` | Статические компоненты ClickHouse |
@@ -90,6 +91,7 @@ emerge --ask app-misc/graphify
 emerge --ask app-misc/qmd
 emerge --ask app-misc/qmd-mcp
 emerge --ask app-misc/zeroclaw
+emerge --ask app-office/holst-bin
 emerge --ask app-office/obsidian
 emerge --ask dev-util/chatgpt-bin
 emerge --ask dev-util/crit-bin
@@ -101,6 +103,7 @@ emerge --ask dev-util/okflint
 emerge --ask dev-util/sourcecraft-cli
 emerge --ask media-sound/yandex-music
 emerge --ask media-sound/yandex-music-rs
+emerge --ask net-im/ktalk
 emerge --ask net-im/max
 emerge --ask net-proxy/sing-box-bin
 ```
@@ -345,11 +348,13 @@ MCP endpoint по умолчанию — `http://127.0.0.1:8181/mcp`.
 | `dev-util/kimi-code-bin` | `2.9.1` | 2026-12-07 |
 | `dev-util/kimi-code-desktop-bin` | `1.6.1` | 2026-12-07 |
 | `app-misc/zeroclaw` | `0.9.1` | 2026-12-24 |
+| `net-im/ktalk` | `3.8.0` | 2026-12-24 |
 | `net-im/max` | `26.43.0.85135` | 2026-12-07 |
 | `app-misc/agent-lsp` | `0.25.0` | 2026-12-07 |
 | `app-misc/qmd`, `app-misc/qmd-mcp` | `2.9.0` | 2026-12-07 |
 | `dev-util/sourcecraft-cli` | `0.0.127` | 2026-12-08 |
 | `dev-util/github-cli` | `2.106.1` | 2026-12-08 |
+| `app-office/holst-bin` | `0.0.7` | 2026-12-24 |
 | `app-office/obsidian` | `1.15.1` | 2026-12-08 |
 | `net-proxy/sing-box-bin` | `1.14.10-r1` | 2026-12-23 |
 
